@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rate Limiter Dashboard</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e6e6e6; margin: 0; padding: 40px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .subtitle { color: #888; margin-bottom: 30px; font-size: 13px; }
+  .cards { display: flex; gap: 16px; margin-bottom: 30px; flex-wrap: wrap; }
+  .card { background: #1a1d27; border-radius: 10px; padding: 20px 24px; min-width: 140px; }
+  .card .label { color: #999; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .card .value { font-size: 32px; font-weight: 700; margin-top: 6px; }
+  .allowed .value { color: #4ade80; }
+  .blocked .value { color: #f87171; }
+  .errors .value { color: #fbbf24; }
+  .circuit .value { font-size: 20px; }
+  .circuit.CLOSED .value { color: #4ade80; }
+  .circuit.OPEN .value { color: #f87171; }
+  .circuit.HALF_OPEN .value { color: #fbbf24; }
+  table { width: 100%; border-collapse: collapse; background: #1a1d27; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 16px; text-align: left; font-size: 13px; }
+  th { background: #23262f; color: #999; font-weight: 500; }
+  tr:nth-child(even) { background: #1e212b; }
+  .status-allowed { color: #4ade80; }
+  .status-blocked { color: #f87171; }
+</style>
+</head>
+<body>
+  <h1>Distributed Rate Limiter — Live Dashboard</h1>
+  <div class="subtitle" id="instanceLabel">Connecting...</div>
+
+  <div class="cards">
+    <div class="card allowed"><div class="label">Allowed</div><div class="value" id="allowedCount">0</div></div>
+    <div class="card blocked"><div class="label">Blocked</div><div class="value" id="blockedCount">0</div></div>
+    <div class="card errors"><div class="label">Errors</div><div class="value" id="errorCount">0</div></div>
+    <div class="card circuit" id="circuitCard"><div class="label">Circuit Breaker</div><div class="value" id="circuitState">-</div></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Time</th><th>Identifier</th><th>Status</th></tr>
+    </thead>
+    <tbody id="eventsBody"></tbody>
+  </table>
+
+  <script>
+    async function fetchStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const data = await res.json();
+
+        document.getElementById('instanceLabel').textContent = `Served by instance: ${data.instance}`;
+        document.getElementById('allowedCount').textContent = data.allowed;
+        document.getElementById('blockedCount').textContent = data.blocked;
+        document.getElementById('errorCount').textContent = data.errors;
+
+        const circuitCard = document.getElementById('circuitCard');
+        circuitCard.className = 'card circuit ' + data.circuitState;
+        document.getElementById('circuitState').textContent = data.circuitState;
+
+        const tbody = document.getElementById('eventsBody');
+        tbody.innerHTML = '';
+        data.recent.slice().reverse().forEach(evt => {
+          const tr = document.createElement('tr');
+          const time = new Date(evt.time).toLocaleTimeString();
+          tr.innerHTML = `
+            <td>${time}</td>
+            <td>${evt.identifier}</td>
+            <td class="${evt.allowed ? 'status-allowed' : 'status-blocked'}">${evt.allowed ? 'ALLOWED' : 'BLOCKED'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        document.getElementById('instanceLabel').textContent = 'Disconnected';
+      }
+    }
+
+    fetchStats();
+    setInterval(fetchStats, 1000);
+  </script>
+</body>
+</html>
